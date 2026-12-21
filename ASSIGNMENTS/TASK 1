@@ -1,0 +1,143 @@
+Overview and Features of Computer Vision: Compare Inspection Approaches 
+
+Introduction
+  - SafeCure Pharma requires an automated system to inspect tablet blister packs.
+  - The system detects missing tablets, broken tablets, colour variations, foil pin-holes and printing smudges.
+  - Computer vision improves inspection speed, accuracy and consistency.
+  
+Comparison of Three Inspection Approaches
+A. Manual Inspection
+  - Inspectors visually examine every blister strip.
+  - Low initial cost.
+  - Human fatigue may cause errors.
+B. Image-Processing-Assisted Inspection
+  - Camera captures blister images.
+  - Uses cv2.equalizeHist() and cv2.resize() to enhance images.
+  - Inspector makes the final decision.
+C. Automated Computer Vision
+  - Camera and OpenCV automatically analyse images.
+  - Detects missing tablets, cracks and colour defects.
+  - Sends signals to the reject gate.
+
+  Python Program – Automated Blister Pack Inspection
+  
+import cv2
+import numpy as np
+import os
+import csv
+import time
+os.makedirs("dataset", exist_ok=True)
+positions = [
+    (100 + j * 100, 80 + i * 100)
+    for i in range(2)
+    for j in range(5)
+]
+for n in range(1, 31):
+    img = np.full((260, 600, 3), 180, dtype=np.uint8)
+    for k, (x, y) in enumerate(positions):
+        cv2.circle(img, (x, y), 30, (210, 210, 210), 2)
+        cv2.circle(img, (x, y), 25, (245, 245, 245), -1)
+        if n % 4 == 1 and k == 0:
+            # Missing tablet
+            cv2.circle(img, (x, y), 24, (40, 40, 40), -1)
+        elif n % 4 == 2 and k == 0:
+            # Broken tablet
+            cv2.line(img, (x-18, y-18),
+                     (x+18, y+18), (0, 0, 0), 4)
+        elif n % 4 == 3 and k == 0:
+            # Wrong colour tablet
+            cv2.circle(img, (x, y), 25,
+                       (0, 220, 255), -1)
+    cv2.imwrite(f"dataset/strip_{n:02d}.jpg", img)
+results = []
+for n in range(1, 31):
+    start = time.perf_counter()
+    img = cv2.imread(f"dataset/strip_{n:02d}.jpg")
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    defect = "GOOD"
+    for x, y in positions:
+        roi_gray = gray[y-18:y+19, x-18:x+19]
+        roi_hsv = hsv[y-18:y+19, x-18:x+19]
+        dark_ratio = np.mean(roi_gray < 80)
+        saturation = np.mean(roi_hsv[:, :, 1])
+        if dark_ratio > 0.50:
+            defect = "MISSING TABLET"
+            break
+        elif dark_ratio > 0.035:
+            defect = "BROKEN TABLET"
+            break
+        elif saturation > 40:
+            defect = "WRONG COLOUR"
+            break
+    elapsed = time.perf_counter() - start
+    results.append([
+        f"strip_{n:02d}",
+        defect,
+        round(elapsed * 1000, 2)
+    ])
+    print(f"Strip {n:02d}: {defect}")
+with open("inspection_results.csv", "w", newline="") as f:
+    writer = csv.writer(f)
+    writer.writerow(["Image", "Inspection Result", "Time_ms"])
+    writer.writerows(results)
+print("\nINSPECTION COMPLETED")
+print("Total Images:", len(results))
+print("Results saved in inspection_results.csv")
+for label in ["GOOD", "MISSING TABLET",
+              "BROKEN TABLET", "WRONG COLOUR"]:
+    count = sum(row[1] == label for row in results)
+    print(label, ":", count)
+print("\nDataset saved in dataset folder.")
+
+OUTPUT:
+Strip 01: MISSING TABLET
+Strip 02: BROKEN TABLET
+Strip 03: WRONG COLOUR
+Strip 04: GOOD
+Strip 05: MISSING TABLET
+Strip 06: BROKEN TABLET
+Strip 07: WRONG COLOUR
+Strip 08: GOOD
+Strip 09: MISSING TABLET
+Strip 10: BROKEN TABLET
+Strip 11: WRONG COLOUR
+Strip 12: GOOD
+Strip 13: MISSING TABLET
+Strip 14: BROKEN TABLET
+Strip 15: WRONG COLOUR
+Strip 16: GOOD
+Strip 17: MISSING TABLET
+Strip 18: BROKEN TABLET
+Strip 19: WRONG COLOUR
+Strip 20: GOOD
+Strip 21: MISSING TABLET
+Strip 22: BROKEN TABLET
+Strip 23: WRONG COLOUR
+Strip 24: GOOD
+Strip 25: MISSING TABLET
+Strip 26: BROKEN TABLET
+Strip 27: WRONG COLOUR
+Strip 28: GOOD
+Strip 29: MISSING TABLET
+Strip 30: BROKEN TABLET
+INSPECTION COMPLETED
+Total Images: 30
+Results saved in inspection_results.csv
+GOOD : 7
+MISSING TABLET : 8
+BROKEN TABLET : 8
+WRONG COLOUR : 7
+Dataset saved in dataset folder.
+
+Limitations and Corrective Measures
+  - Rule-based systems may miss unfamiliar defects.
+  - Update inspection rules regularly.
+  - Add new defect images for training.
+  - Use machine learning for complex defects.
+  - Maintain human verification for uncertain cases.
+  
+Conclusion
+  - Automated computer vision is the most suitable inspection approach.
+  - It provides faster, consistent and non-contact inspection.
+  - It reduces human errors and supports automatic rejection of defective blister packs.
