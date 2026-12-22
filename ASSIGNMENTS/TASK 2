@@ -1,0 +1,87 @@
+
+TASK - 2
+Vision-Based Tablet Blister-Pack Inspection Line
+
+1. Objective
+To develop a Computer Vision system that detects missing tablets, broken tablets, colour variations, foil pin-holes and print smudges automatically.
+
+2. Technique Comparison and Selection
+A. Sensor Selection
+- CCD: High image quality but expensive.
+- CMOS: Fast, affordable and low power.
+- Line Scan: Captures images line by line.
+- Selected: CMOS Area-Scan Camera – suitable for fast inspection.
+
+B. Image Sampling
+- Low: May miss small defects.
+- Medium: Provides balanced quality.
+- High: Detects smaller defects.
+- Selected: 10 pixels/mm – a 0.4 mm defect covers approximately 4 pixels.
+
+C. Quantization
+- 8-bit: 256 grey levels.
+- 10-bit: 1024 grey levels.
+- 12-bit: 4096 grey levels.
+- Selected: 12-bit – detects small contrast variations.
+
+D. Lighting
+- Normal lighting: Causes glare.
+- Backlighting: Detects holes and shapes.
+- Diffused polarized LED: Reduces reflections.
+- Selected: Diffused polarized LED with backlighting.
+
+3. Processing Levels
+1. Low-Level: Image acquisition, filtering and enhancement.
+2. Mid-Level: Segmentation, feature extraction and defect detection.
+3. High-Level: Classification, quality checking and reject decision.
+
+4. Python Program
+
+import cv2
+import numpy as np
+from google.colab.patches import cv2_imshow
+img = np.ones((500, 700, 3), dtype=np.uint8) * 100
+positions = [
+    (150, 150), (250, 150), (350, 150),
+    (450, 150), (550, 150),
+    (150, 300), (250, 300), (350, 300),
+    (450, 300), (550, 300)
+]
+for i, (x, y) in enumerate(positions):
+    if i == 7:
+        continue
+    cv2.circle(img, (x, y), 30, (240, 240, 240), -1)
+    cv2.circle(img, (x, y), 30, (255, 255, 255), 2)
+gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+blur = cv2.GaussianBlur(gray, (5, 5), 0)
+edges = cv2.Canny(blur, 50, 150)
+missing = 0
+for i, (x, y) in enumerate(positions):
+    roi = gray[y-20:y+21, x-20:x+21]
+    if np.mean(roi) < 150:
+        missing += 1
+        cv2.putText(img, "Missing", (x-35, y-35),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5, (0, 0, 255), 2)
+    else:
+        cv2.putText(img, "OK", (x-15, y-35),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5, (0, 255, 0), 2)
+print("Total Tablets:", len(positions))
+print("Missing Tablets:", missing)
+if missing > 0:
+    print("FINAL RESULT: REJECT")
+else:
+    print("FINAL RESULT: ACCEPT")
+print("Blister Pack Inspection:")
+cv2_imshow(img)
+print("Edge Detection:")
+cv2_imshow(edges)
+
+5. OUTPUT:
+Total Tablets: 10
+Missing Tablets: 1
+FINAL RESULT: REJECT
+
+6. Conclusion
+The proposed Computer Vision system uses a CMOS camera, high-resolution sampling, 12-bit quantization and controlled LED lighting to improve tablet inspection accuracy and reduce defective products.
