@@ -1,0 +1,145 @@
+ROHINI S - 192424413
+
+TASK 4 – Digital Image Fundamentals II: Compare Pixel Connectivity for Tablet Counting 
+1. Comparison of Three Connectivity Techniques
+1. 4-Connectivity: Groups pixels using four neighbours (top, bottom, left and right). It avoids diagonal connections but may split broken tablets into multiple components.
+
+2. 8-Connectivity: Groups pixels using eight neighbours, including diagonal pixels. It identifies connected tablet regions better but may merge two nearly touching tablets.
+
+3. m-Connectivity: Uses four-neighbour connections and allows diagonal connections only when common 4-neighbours are not foreground pixels. It reduces ambiguous connections.
+2. Python Implementation
+The following program implements all three methods, generates five synthetic binary patterns, counts connected components and displays labelled images.
+
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import time
+from collections import deque
+patterns = {}
+img1 = np.zeros((100, 100), np.uint8)
+cv2.rectangle(img1, (10, 10), (30, 30), 255, -1)
+cv2.rectangle(img1, (60, 10), (80, 30), 255, -1)
+patterns["Separate Objects"] = img1
+img2 = np.zeros((100, 100), np.uint8)
+img2[20:40, 20:40] = 255
+img2[40:60, 40:60] = 255
+patterns["Diagonal Connection"] = img2
+img3 = np.zeros((100, 100), np.uint8)
+cv2.circle(img3, (35, 50), 15, 255, -1)
+cv2.circle(img3, (65, 50), 15, 255, -1)
+patterns["Touching Objects"] = img3
+img4 = np.zeros((100, 100), np.uint8)
+cv2.circle(img4, (40, 40), 15, 255, -1)
+img4[5, 5] = 255
+img4[80, 80] = 255
+patterns["Noise Pixels"] = img4
+img5 = np.zeros((100, 100), np.uint8)
+cv2.ellipse(img5, (50, 50), (25, 15), 0, 30, 320, 255, 5)
+patterns["Broken Tablet"] = img5
+def mixed_connectivity(binary):
+    rows, cols = binary.shape
+    labels = np.zeros((rows, cols), np.int32)
+    label = 0
+    for r in range(rows):
+        for c in range(cols):
+            if binary[r, c] == 0 or labels[r, c] != 0:
+                continue
+            label += 1
+            queue = deque([(r, c)])
+            labels[r, c] = label
+            while queue:
+                y, x = queue.popleft()
+                neighbors = [
+                    (y-1, x), (y+1, x),
+                    (y, x-1), (y, x+1)
+                ]
+                diagonals = [
+                    (y-1, x-1), (y-1, x+1),
+                    (y+1, x-1), (y+1, x+1)
+                ]
+                for ny, nx in neighbors + diagonals:
+                    if not (0 <= ny < rows and 0 <= nx < cols):
+                        continue
+                    if binary[ny, nx] == 0 or labels[ny, nx] != 0:
+                        continue
+                    if abs(ny-y) == 1 and abs(nx-x) == 1:
+                        common1 = (y, nx)
+                        common2 = (ny, x)
+                        if (binary[common1] != 0 or
+                            binary[common2] != 0):
+                            continue
+                    labels[ny, nx] = label
+                    queue.append((ny, nx))
+    return label, labels
+results = {}
+for name, image in patterns.items():
+    print("\nPattern:", name)
+    start = time.time()
+    count4, labels4, stats4, centroids4 = \
+        cv2.connectedComponentsWithStats(
+            image, connectivity=4
+        )
+    time4 = time.time() - start
+    count4 -= 1
+    start = time.time()
+    count8, labels8, stats8, centroids8 = \
+        cv2.connectedComponentsWithStats(
+            image, connectivity=8
+        )
+    time8 = time.time() - start
+    count8 -= 1
+    start = time.time()
+    countm, labelsm = mixed_connectivity(image)
+    timem = time.time() - start
+    results[name] = (count4, count8, countm)
+    print("4-Connectivity Count:", count4)
+    print("8-Connectivity Count:", count8)
+    print("m-Connectivity Count:", countm)
+    print("4-Connectivity Time:", round(time4, 6))
+    print("8-Connectivity Time:", round(time8, 6))
+    print("m-Connectivity Time:", round(timem, 6))
+    fig, axes = plt.subplots(1, 4, figsize=(14, 4))
+    axes[0].imshow(image, cmap="gray")
+    axes[0].set_title("Original")
+    axes[1].imshow(labels4, cmap="nipy_spectral")
+    axes[1].set_title("4-Connectivity")
+    axes[2].imshow(labels8, cmap="nipy_spectral")
+    axes[2].set_title("8-Connectivity")
+    axes[3].imshow(labelsm, cmap="nipy_spectral")
+    axes[3].set_title("m-Connectivity")
+    for ax in axes:
+        ax.axis("off")
+    plt.tight_layout()
+    plt.show()
+print("\nDISTANCE MEASUREMENT")
+p1 = (10, 10)
+p2 = (15, 15)
+de = np.sqrt((p2[0]-p1[0])**2 +
+             (p2[1]-p1[1])**2)
+d4 = abs(p2[0]-p1[0]) + abs(p2[1]-p1[1])
+d8 = max(abs(p2[0]-p1[0]),
+         abs(p2[1]-p1[1]))
+print("Euclidean Distance:", round(de, 2))
+print("City-block Distance:", d4)
+print("Chessboard Distance:", d8)
+print("\nCONNECTIVITY COMPARISON")
+print("Pattern\t\t\t4-Conn\t8-Conn\tm-Conn")
+for name, counts in results.items():
+    print(name, "\t", *counts)
+print("\nRESULT: All three connectivity methods executed successfully.")
+
+3. Distance Measurement
+Three distance methods are used:
+- Euclidean distance (De): Measures the straight-line distance between two pixels.
+- City-block distance (D4): Measures horizontal and vertical movement.
+- Chessboard distance (D8): Measures the maximum difference between row and column coordinates.
+
+4. Connectivity vs Instance Segmentation
+- Connectivity-based labelling is simple, fast and requires less computational power.
+- YOLO-seg and SAM 2 provide object masks and can separate complex or touching tablets, but require more computational resources.
+- For the given CPU-only edge PC, connectivity-based labelling is more economical.
+
+5. Final Conclusion
+m-Connectivity is selected because it reduces unnecessary diagonal connections and avoids some object-merging problems. 8-connectivity is useful for identifying connected broken tablet regions, while 4-connectivity may split diagonal structures.
+
+Result: Three connectivity techniques were implemented and compared using five synthetic binary patterns. Distance measurements were calculated, and m-connectivity was selected as a balanced approach.
