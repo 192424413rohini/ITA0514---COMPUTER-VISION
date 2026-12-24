@@ -1,0 +1,119 @@
+ROHINI S - 192424413
+TASK 3 – Digital Image Fundamentals I: Compare Image Representations for Tablet Colour Check 
+
+1. Comparison of Image Representations
+1. RGB/BGR: Uses red, green and blue intensity values. It is simple and fast but highly sensitive to lighting changes.
+2. HSV: Uses Hue, Saturation and Value. It separates colour from brightness and helps identify white, yellow and pink tablets. Pink may face hue wrap-around issues.
+3. CIE Lab:* Uses lightness (L*) and colour components (a*, b*). It supports accurate colour comparison using ΔE and is less sensitive to brightness changes.
+
+2. Python Implementation
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import time
+from google.colab import files
+uploaded = files.upload()
+filename = list(uploaded.keys())[0]
+img = cv2.imread(filename)
+if img is None:
+    raise ValueError("Image not loaded. Check file format.")
+start = time.time()
+rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+rgb_time = time.time() - start
+start = time.time()
+hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+hsv_time = time.time() - start
+start = time.time()
+lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+lab_time = time.time() - start
+plt.figure(figsize=(6, 5))
+plt.imshow(rgb)
+plt.title("Original Tablet Image")
+plt.axis("off")
+plt.show()
+fig, axes = plt.subplots(3, 3, figsize=(14, 12))
+channels = [
+    (rgb[:, :, 0], "RGB - Red", "Reds"),
+    (rgb[:, :, 1], "RGB - Green", "Greens"),
+    (rgb[:, :, 2], "RGB - Blue", "Blues"),
+    (hsv[:, :, 0], "HSV - Hue", "hsv"),
+    (hsv[:, :, 1], "HSV - Saturation", "gray"),
+    (hsv[:, :, 2], "HSV - Value", "gray"),
+    (lab[:, :, 0], "LAB - L*", "gray"),
+    (lab[:, :, 1], "LAB - a*", "RdYlGn"),
+    (lab[:, :, 2], "LAB - b*", "coolwarm")
+]
+for ax, (channel, title, cmap) in zip(axes.flat, channels):
+    ax.imshow(channel, cmap=cmap)
+    ax.set_title(title)
+    ax.axis("off")
+plt.suptitle("Comparison of RGB, HSV and LAB Channels")
+plt.tight_layout()
+plt.show()
+plt.figure(figsize=(10, 5))
+for i, color in enumerate(["red", "green", "blue"]):
+    hist = cv2.calcHist([rgb], [i], None, [256], [0, 256])
+    plt.plot(hist, color=color, label=color)
+plt.title("RGB Channel Histogram")
+plt.xlabel("Pixel Intensity")
+plt.ylabel("Pixel Count")
+plt.legend()
+plt.show()
+plt.figure(figsize=(10, 5))
+plt.hist(hsv[:, :, 0].ravel(), bins=180,
+         range=(0, 180), color="purple")
+plt.title("HSV Hue Histogram")
+plt.xlabel("Hue Value")
+plt.ylabel("Pixel Count")
+plt.show()
+plt.figure(figsize=(10, 5))
+plt.hist(lab[:, :, 1].ravel(), bins=256,
+         range=(0, 256), alpha=0.6, label="a*")
+plt.hist(lab[:, :, 2].ravel(), bins=256,
+         range=(0, 256), alpha=0.6, label="b*")
+plt.title("LAB Colour Histogram")
+plt.xlabel("Channel Value")
+plt.ylabel("Pixel Count")
+plt.legend()
+plt.show()
+M, N, K = img.shape
+print("\nIMAGE INFORMATION")
+print("-------------------------")
+print("Image Shape:", img.shape)
+print("Data Type:", img.dtype)
+print("Rows:", M)
+print("Columns:", N)
+print("Channels:", K)
+bits = M * N * K * 8
+bytes_size = bits / 8
+print("Storage:", bits, "bits")
+print("Storage in Bytes:", bytes_size)
+print("\nPROCESSING TIME")
+print("-------------------------")
+print("RGB Time:", round(rgb_time, 6), "seconds")
+print("HSV Time:", round(hsv_time, 6), "seconds")
+print("LAB Time:", round(lab_time, 6), "seconds")
+a = np.array([250], dtype=np.uint8)
+b = np.array([20], dtype=np.uint8)
+print("\nUINT8 OVERFLOW")
+print("-------------------------")
+print("cv2.add():", cv2.add(a, b))
+print("NumPy +:", a + b)
+print("\nRESULT")
+print("RGB, HSV and LAB representations generated successfully.")
+
+3. Image Array Representation
+- Image shape: (M, N, 3)
+- Data type: uint8
+- Array indexing uses (row, column), while image coordinates use (x, y).
+
+4. RGB and BGR Difference
+- If hall lighting brightness doubles, RGB values change and may cause incorrect colour classification.
+- OpenCV reads images in BGR format. Treating BGR as RGB swaps red and blue channels.
+- cv2.add() limits values to 255, whereas NumPy + with uint8 can overflow.
+
+5. Pretrained Network Comparison
+ResNet and DINOv2 extract complex image features but require more computation. CIE Lab* uses direct colour measurements and is easier to explain during regulatory audits.
+
+6. Conclusion
+CIE Lab* is selected because it provides better colour separation, supports ΔE comparison and is suitable for detecting white, yellow and pink tablet colour variations. It is also easier to explain and validate during pharma audits.
