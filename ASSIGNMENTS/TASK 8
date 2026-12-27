@@ -1,0 +1,159 @@
+TASK 8 PYTHON CODE:
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+os.makedirs("Task8_Output", exist_ok=True)
+W, H = 640, 480
+X, Y = np.meshgrid(np.arange(W), np.arange(H))
+ambient = (
+    0.62 + 0.28 * (X / W) +
+    0.10 * np.exp(
+        -((X-500)**2 + (Y-100)**2)/(2*85**2)
+    )
+)
+dome = (
+    0.94 + 0.035 *
+    np.cos(2*np.pi*X/W) *
+    np.cos(2*np.pi*Y/H)
+)
+telecentric = (
+    0.98 + 0.012 *
+    np.cos(2*np.pi*X/W) *
+    np.cos(2*np.pi*Y/H)
+)
+image = np.full((H, W), 180, dtype=np.float32)
+cv2.rectangle(
+    image, (70,70), (570,410), 210, -1
+)
+cv2.circle(image, (320,240), 105, 184, -1)
+cv2.circle(image, (320,240), 105, 70, 3)
+cv2.line(
+    image, (285,220), (355,262), 176, 5
+)
+glare = np.exp(
+    -((X-465)**2 + (Y-155)**2)/(2*34**2)
+)
+ambient_image = np.clip(
+    image*ambient + 65*glare, 0, 255
+).astype(np.uint8)
+dome_image = np.clip(
+    image*dome + 8*glare, 0, 255
+).astype(np.uint8)
+tele_image = np.clip(
+    image*telecentric + 3*glare, 0, 255
+).astype(np.uint8)
+cv2.imwrite(
+    "Task8_Output/ambient_hall.png",
+    ambient_image
+)
+cv2.imwrite(
+    "Task8_Output/diffuse_dome.png",
+    dome_image
+)
+cv2.imwrite(
+    "Task8_Output/dome_telecentric.png",
+    tele_image
+)
+titles = [
+    "Ambient Hall Lighting",
+    "Diffuse Dome Lighting",
+    "Dome + Telecentric Lens"
+]
+images = [
+    ambient_image,
+    dome_image,
+    tele_image
+]
+plt.figure(figsize=(12,5))
+for i in range(3):
+    plt.subplot(1,3,i+1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+plt.tight_layout()
+plt.savefig(
+    "Task8_Output/configuration_comparison.png"
+)
+plt.show()
+sensor_width = 7.2
+working_distance = 300
+fov = 120
+focal_length = (
+    sensor_width * working_distance / fov
+)
+print("FOCAL LENGTH CALCULATION")
+print("Focal Length:", focal_length, "mm")
+foil_distance = 300
+pvc_distance = 294
+tablet_size = 8
+apparent_size = (
+    tablet_size * foil_distance / pvc_distance
+)
+error = (
+    (apparent_size-tablet_size)/tablet_size
+)*100
+print("\nPERSPECTIVE ERROR")
+print("Original Size:", tablet_size, "mm")
+print("Apparent Size:", round(apparent_size,3), "mm")
+print("Size Error:", round(error,2), "%")
+def measure_uniformity(light, name):
+    mean = np.mean(light)
+    std = np.std(light)
+    cv = (std/mean)*100
+    print(name)
+    print("Mean:", round(mean,3))
+    print("Standard Deviation:", round(std,3))
+    print("Uniformity CV:", round(cv,2), "%")
+print("\nILLUMINATION UNIFORMITY")
+measure_uniformity(
+    ambient, "Ambient Hall"
+)
+measure_uniformity(
+    dome, "Diffuse Dome"
+)
+measure_uniformity(
+    telecentric, "Dome + Telecentric"
+)
+def flat_field(image, illumination):
+    result = (
+        image.astype(np.float32) /
+        np.maximum(illumination, 0.05)
+    )
+    result = result * 0.85
+    return np.clip(result,0,255).astype(np.uint8)
+corrected = flat_field(
+    ambient_image, ambient
+)
+cv2.imwrite(
+    "Task8_Output/flat_field_corrected.png",
+    corrected
+)
+plt.figure(figsize=(10,4))
+plt.subplot(1,2,1)
+plt.imshow(ambient_image, cmap="gray")
+plt.title("Before Correction")
+plt.axis("off")
+plt.subplot(1,2,2)
+plt.imshow(corrected, cmap="gray")
+plt.title("After Flat-Field Correction")
+plt.axis("off")
+plt.tight_layout()
+plt.savefig(
+    "Task8_Output/flat_field_comparison.png"
+)
+plt.show()
+diameter_foil = 8.0
+diameter_pvc = 8.0 * 300/294
+print("\nTELECENTRIC HEIGHT COMPARISON")
+print("Foil Plane:", diameter_foil, "mm")
+print("PVC Plane with standard lens:",
+      round(diameter_pvc,3), "mm")
+print("Telecentric lens: approximately constant size")
+print("\nFINAL RECOMMENDATION")
+print("Diffuse Dome LED + Telecentric Lens")
+print("Provides uniform illumination.")
+print("Reduces specular glare.")
+print("Minimises perspective size errors.")
+print("Improves dimensional measurement.")
+print("\nAll Task 8 outputs generated successfully!")
