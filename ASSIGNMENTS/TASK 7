@@ -1,0 +1,98 @@
+TASK 7 PYTHON CODE:
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+os.makedirs("Task7_Output", exist_ok=True)
+W, H = 800, 600
+img = np.full((H, W), 190, dtype=np.uint8)
+cv2.rectangle(img, (50, 50), (750, 550), 180, -1)
+for row in range(2):
+    for col in range(5):
+        x = 130 + col * 140
+        y = 200 + row * 230
+        cv2.circle(img, (x, y), 50, 184, -1)
+        cv2.circle(img, (x, y), 50, 80, 2)
+cv2.line(img, (105, 190), (155, 210), 176, 5)
+cv2.imwrite("Task7_Output/original_8bit.png", img)
+raw12 = img.astype(np.uint16) * 16
+np.save("Task7_Output/raw_12bit.npy", raw12)
+display12 = cv2.normalize(
+    raw12, None, 0, 255, cv2.NORM_MINMAX
+).astype(np.uint8)
+cv2.imwrite(
+    "Task7_Output/12bit_display.png",
+    display12
+)
+def quantize(image, bits):
+    levels = 2 ** bits
+    step = 256 // levels
+    result = (image // step) * step
+    return result.astype(np.uint8)
+quantized_images = {}
+for bits in [8, 6, 5, 4]:
+    q_img = quantize(img, bits)
+    quantized_images[bits] = q_img
+    filename = f"Task7_Output/{bits}bit.png"
+    cv2.imwrite(filename, q_img)
+images = [
+    ("Original 8-bit", img),
+    ("12-bit Raw Display", display12),
+    ("8-bit", quantized_images[8]),
+    ("6-bit", quantized_images[6]),
+    ("5-bit", quantized_images[5]),
+    ("4-bit", quantized_images[4])
+]
+plt.figure(figsize=(14, 8))
+for i, (title, image) in enumerate(images):
+    plt.subplot(2, 3, i + 1)
+    plt.imshow(image, cmap="gray", vmin=0, vmax=255)
+    plt.title(title)
+    plt.axis("off")
+plt.tight_layout()
+plt.savefig(
+    "Task7_Output/quantization_comparison.png"
+)
+plt.show()
+healthy = 184
+crack = 176
+print("TASK 7: QUANTIZATION RESULTS")
+print("--------------------------------")
+for bits in [8, 6, 5, 4]:
+    step = 256 // (2 ** bits)
+    healthy_q = (healthy // step) * step
+    crack_q = (crack // step) * step
+    contrast = abs(healthy_q - crack_q)
+    if contrast >= 4:
+        result = "Crack Detected"
+    else:
+        result = "Crack Missed"
+    print("\nBit Depth:", bits)
+    print("Healthy Intensity:", healthy_q)
+    print("Crack Intensity:", crack_q)
+    print("Crack Contrast:", contrast)
+    print("Result:", result)
+width = 1600
+height = 1200
+fps = 4
+days = 30
+seconds = days * 24 * 60 * 60
+print("\nSTORAGE CALCULATION")
+print("--------------------------------")
+for bits in [12, 8, 6, 5, 4]:
+    bytes_per_image = (
+        width * height * bits / 8
+    )
+    storage = (
+        bytes_per_image * fps * seconds
+    ) / (1024 ** 3)
+    print(
+        bits, "bit:",
+        round(storage, 2),
+        "GB for 30 days"
+    )
+print("\nFINAL RECOMMENDATION")
+print("Use 8-bit images for routine inspection.")
+print("Preserve higher-bit-depth raw images for audit.")
+print("Avoid 4-bit quantization for crack detection.")
+print("\nAll output images saved successfully!")
