@@ -1,0 +1,81 @@
+TSK 6 PYTHON CODE:
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+W, H = 3000, 2000
+img = np.full((H, W), 210, dtype=np.uint8)
+cv2.rectangle(img, (250,250), (2750,1750), 185, -1)
+for r in range(2):
+    for c in range(5):
+        x, y = 500+c*500, 650+r*650
+        cv2.circle(img, (x,y), 115, 245, -1)
+        cv2.circle(img, (x,y), 115, 70, 5)
+dw = round(0.4 / (120/W))
+dh = round(0.4 / (90/H))
+cv2.rectangle(img,
+    (1500-dw//2, 1000-dh//2),
+    (1500+dw//2, 1000+dh//2), 0, -1)
+sizes = {
+    "640x480": (640,480),
+    "1600x1200": (1600,1200),
+    "3000x2000": (3000,2000)
+}
+results = {}
+for name, size in sizes.items():
+    nearest = cv2.resize(
+        img, size, interpolation=cv2.INTER_NEAREST
+    )
+    area = cv2.resize(
+        img, size, interpolation=cv2.INTER_AREA
+    )
+    results[name + " Nearest"] = nearest
+    results[name + " Area"] = area
+    cv2.imwrite(name+"_nearest.png", nearest)
+    cv2.imwrite(name+"_area.png", area)
+fig, axes = plt.subplots(2,3,figsize=(14,7))
+for ax, (name, image) in zip(
+    axes.flatten(), results.items()
+):
+    ax.imshow(image, cmap="gray")
+    ax.set_title(name)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+fps = 4
+seconds = 30*24*60*60
+print("TASK 6: SAMPLING")
+print("----------------")
+for name,(w,h) in sizes.items():
+    sx = 120/w
+    sy = 90/h
+    px = 0.4/sx
+    py = 0.4/sy
+    frame_bytes = w*h*3
+    rate = frame_bytes*fps/(1024**2)
+    storage = (
+        frame_bytes*fps*seconds/(1024**3)
+    )
+    print("\nResolution:", name)
+    print("X mm/pixel:", round(sx,4))
+    print("Y mm/pixel:", round(sy,4))
+    print("Defect pixels:", round(px,2),
+          "x", round(py,2))
+    print("Data rate:", round(rate,2), "MB/s")
+    print("30-day storage:", round(storage,2), "GB")
+belt_speed = 400
+strip_length = 90
+minimum_fps = belt_speed/strip_length
+print("\nFrame Rate Calculation")
+print("Theoretical passage rate:",
+      round(minimum_fps,2), "fps")
+print("\nNyquist Criterion")
+for name,(w,h) in sizes.items():
+    px = min(0.4/(120/w), 0.4/(90/h))
+    if px >= 4:
+        print(name, "- Preferred resolution")
+    elif px >= 2:
+        print(name, "- Basic Nyquist only")
+    else:
+        print(name, "- Insufficient resolution")
+print("\nRecommended Resolution: 1600x1200")
+print("All calculations completed successfully.")
