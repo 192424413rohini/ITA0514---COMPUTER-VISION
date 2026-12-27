@@ -1,0 +1,185 @@
+TASK 10 PYTHON CODE
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import pandas as pd
+import os
+import time
+os.makedirs("task10_outputs", exist_ok=True)
+belt_speed = 0.8                 # m/s
+gate_distance = 0.3              # metres
+gate_time = gate_distance / belt_speed
+fov_width = 120                  # mm
+fov_height = 90                  # mm
+old_width = 1600
+old_height = 1200
+defect_size = 0.1                # mm
+required_pixels = 5              # pixels across defect
+required_mm_per_pixel = defect_size / required_pixels
+required_width = int(fov_width / required_mm_per_pixel)
+required_height = int(fov_height / required_mm_per_pixel)
+exposure_limit = (required_mm_per_pixel / 1000) / belt_speed
+motion_blur = belt_speed * exposure_limit * 1000
+print("\nTASK 10 - IMAGING FRONT-END ADAPTATION")
+print("--------------------------------------")
+print("Belt speed:", belt_speed, "m/s")
+print("Reject gate travel time:", round(gate_time * 1000, 2), "ms")
+old_mm_pixel = fov_width / old_width
+old_defect_pixels = defect_size / old_mm_pixel
+print("\nOLD CAMERA ANALYSIS")
+print("Old sampling:", old_mm_pixel, "mm/pixel")
+print("0.1 mm defect size:", round(old_defect_pixels, 2), "pixels")
+print("\nNEW CAMERA REQUIREMENT")
+print("Required sampling:", required_mm_per_pixel, "mm/pixel")
+print("Required resolution:", required_width, "x", required_height)
+print("Maximum exposure:", round(exposure_limit * 1e6, 2), "microseconds")
+print("Motion blur:", round(motion_blur, 4), "mm")
+strip_length = 90             # mm
+strip_width = 60              # mm
+strips_per_second = 4
+frame_rate = strips_per_second
+line_rate = (belt_speed * 1000) / required_mm_per_pixel
+print("\nACQUISITION RATE")
+print("Required frame rate:", frame_rate, "frames/sec")
+print("Required line rate:", int(line_rate), "lines/sec")
+bits_per_pixel = 10
+pixels_per_frame = required_width * required_height
+data_rate = (
+    pixels_per_frame *
+    bits_per_pixel *
+    frame_rate / 8
+)
+print("\nDATA RATE")
+print("10-bit data rate:", round(data_rate / 1e6, 2), "MB/sec")
+image = np.ones((300, 500), dtype=np.uint8) * 180
+positions = [
+    (80, 80), (200, 80), (320, 80), (440, 80),
+    (80, 220), (200, 220), (320, 220), (440, 220),
+    (140, 150), (380, 150)
+]
+for x, y in positions:
+    cv2.circle(image, (x, y), 35, 210, -1)
+    cv2.circle(image, (x, y), 35, 100, 2)
+cv2.circle(image, (250, 80), 4, 20, -1)
+cv2.circle(image, (350, 220), 3, 20, -1)
+transmission = np.ones((300, 500), dtype=np.uint8) * 220
+for x, y in positions:
+    cv2.circle(transmission, (x, y), 35, 180, -1)
+cv2.line(transmission, (180, 60), (220, 110), 30, 3)
+cv2.line(transmission, (300, 190), (340, 240), 30, 3)
+cv2.imwrite("task10_outputs/reflected_image.png", image)
+cv2.imwrite("task10_outputs/transmission_image.png", transmission)
+roi = image[40:260, 40:460]
+gray_a = cv2.GaussianBlur(roi, (3, 3), 0)
+_, threshold_a = cv2.threshold(
+    gray_a, 80, 255, cv2.THRESH_BINARY_INV
+)
+high_res = cv2.resize(
+    image,
+    (1000, 600),
+    interpolation=cv2.INTER_CUBIC
+)
+high_res = cv2.GaussianBlur(high_res, (3, 3), 0)
+reflected_edges = cv2.Canny(image, 50, 150)
+transmission_edges = cv2.Canny(transmission, 40, 120)
+combined = cv2.addWeighted(
+    reflected_edges, 0.5,
+    transmission_edges, 0.5, 0
+)
+cv2.imwrite("task10_outputs/strategy_A_roi.png", roi)
+cv2.imwrite("task10_outputs/strategy_B_high_resolution.png", high_res)
+cv2.imwrite("task10_outputs/strategy_C_dual_side.png", combined)
+comparison = pd.DataFrame({
+    "Strategy": [
+        "A - Retain + ROI",
+        "B - Modify Sampling",
+        "C - Dual-side Imaging"
+    ],
+    "0.1mm Detection": [
+        "Poor",
+        "Good with suitable optics",
+        "Good with suitable optics"
+    ],
+    "Transmission Defect": [
+        "Not detected",
+        "Not detected",
+        "Detected"
+    ],
+    "Daylight Robustness": [
+        "Low",
+        "High with enclosure",
+        "High with enclosure"
+    ],
+    "Decision": [
+        "REJECT",
+        "PARTIAL",
+        "RECOMMENDED"
+    ]
+})
+print("\nSTRATEGY COMPARISON")
+print(comparison.to_string(index=False))
+comparison.to_csv(
+    "task10_outputs/strategy_comparison.csv",
+    index=False
+)
+budget = pd.DataFrame({
+    "Component": [
+        "Global shutter reflected camera",
+        "Transmission line scan camera",
+        "Lens and optics",
+        "LED strobe and backlight",
+        "Enclosure and mounting",
+        "Interface and triggering",
+        "Calibration and accessories"
+    ],
+    "Estimated Cost (INR)": [
+        45000, 55000, 20000, 18000,
+        15000, 12000, 10000
+    ]
+})
+total_cost = budget["Estimated Cost (INR)"].sum()
+print("\nPROPOSED SYSTEM BUDGET")
+print(budget.to_string(index=False))
+print("Total cost: Rs.", total_cost)
+budget.to_csv(
+    "task10_outputs/budget.csv",
+    index=False
+)
+stages = {
+    "Image acquisition": 60,
+    "Preprocessing": 40,
+    "Defect detection": 100,
+    "Decision and communication": 70
+}
+total_latency = sum(stages.values())
+print("\nPROCESSING TIME")
+for stage, latency in stages.items():
+    print(stage, ":", latency, "ms")
+print("Total target latency:", total_latency, "ms")
+print("Gate travel time:", gate_time * 1000, "ms")
+if total_latency < gate_time * 1000:
+    print("Result: Processing fits within gate travel time")
+else:
+    print("Result: Processing exceeds gate travel time")
+plt.figure(figsize=(12, 8))
+plt.subplot(2, 2, 1)
+plt.imshow(image, cmap="gray")
+plt.title("Original Reflected Image")
+plt.axis("off")
+plt.subplot(2, 2, 2)
+plt.imshow(roi, cmap="gray")
+plt.title("Strategy A - ROI")
+plt.axis("off")
+plt.subplot(2, 2, 3)
+plt.imshow(high_res, cmap="gray")
+plt.title("Strategy B - Higher Resolution")
+plt.axis("off")
+plt.subplot(2, 2, 4)
+plt.imshow(combined, cmap="gray")
+plt.title("Strategy C - Dual-side Imaging")
+plt.axis("off")
+plt.tight_layout()
+plt.savefig("task10_outputs/strategy_comparison.png")
+plt.show()
+print("\nTASK 10 COMPLETED SUCCESSFULLY!")
+print("Output files saved in task10_outputs folder.")
