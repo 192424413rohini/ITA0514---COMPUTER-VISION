@@ -1,0 +1,179 @@
+TASK 9 PYTHON CODE:
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+import csv
+import os
+import time
+os.makedirs("Task9_Output", exist_ok=True)
+W, H = 160, 120
+N = 100
+FPS = 4
+DAYS = 30
+def create_image(label, seed):
+    rng = np.random.default_rng(seed)
+    img = np.full((H, W), 150, dtype=np.float32)
+    if label != "missing":
+        cv2.circle(img, (80, 60), 30, 184, -1)
+        cv2.circle(img, (80, 60), 30, 90, 2)
+    if label == "crack":
+        cv2.line(img, (65, 50), (95, 70), 176, 3)
+    return np.clip(img, 0, 255).astype(np.uint8)
+labels = []
+dataset = []
+for i in range(N):
+    for label in ["normal", "crack", "missing"]:
+        labels.append(label)
+        dataset.append(create_image(label, i))
+def apply_configuration(img, config):
+    image = img.astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W]
+    if config == "Budget":
+        light = 0.76 + 0.34 * (xx / W)
+        glare = 45 * np.exp(
+            -((xx-112)**2 + (yy-37)**2) / (2*18**2)
+        )
+        image = image * light + glare
+        image = cv2.GaussianBlur(image, (5, 1), 1.2)
+        image += np.random.normal(0, 5, image.shape)
+    elif config == "Balanced":
+        light = 0.96 + 0.025 * np.cos(
+            2*np.pi*xx/W
+        ) * np.cos(2*np.pi*yy/H)
+        image = image * light
+        image = image / np.maximum(light, 0.1)
+        image += np.random.normal(0, 1.8, image.shape)
+    elif config == "Premium":
+        light = 0.985 + 0.008 * np.cos(
+            2*np.pi*xx/W
+        ) * np.cos(2*np.pi*yy/H)
+        image = image * light
+        image += np.random.normal(0, 1.2, image.shape)
+    return np.clip(image, 0, 255).astype(np.uint8)
+def inspect_image(img):
+    yy, xx = np.mgrid[0:H, 0:W]
+    mask = (xx-80)**2 + (yy-60)**2 <= 24**2
+    roi = img[mask]
+    mean_value = np.mean(roi)
+    dark_pixels = np.sum(roi < 178)
+    missing = mean_value < 165
+    cracked = dark_pixels >= 12
+    return bool(missing or cracked)
+configurations = ["Budget", "Balanced", "Premium"]
+results = []
+for config in configurations:
+    TP = TN = FP = FN = 0
+    latencies = []
+    for img, label in zip(dataset, labels):
+        start = time.perf_counter()
+        processed = apply_configuration(img, config)
+        prediction = inspect_image(processed)
+        elapsed = (time.perf_counter() - start) * 1000
+        latencies.append(elapsed)
+        actual = label != "normal"
+        if actual and prediction:
+            TP += 1
+        elif actual and not prediction:
+            FN += 1
+        elif not actual and prediction:
+            FP += 1
+        else:
+            TN += 1
+    accuracy = (TP + TN) / len(labels) * 100
+    precision = TP / (TP + FP) * 100 if TP+FP else 0
+    recall = TP / (TP + FN) * 100 if TP+FN else 0
+    escape = FN / (TP + FN) * 100 if TP+FN else 0
+    avg_latency = np.mean(latencies)
+    results.append([
+        config, accuracy, precision,
+        recall, escape, avg_latency
+    ])
+print("TASK 9: CONFIGURATION COMPARISON")
+print("--------------------------------")
+for r in results:
+    print("\nConfiguration:", r[0])
+    print("Accuracy:", round(r[1], 2), "%")
+    print("Precision:", round(r[2], 2), "%")
+    print("Recall:", round(r[3], 2), "%")
+    print("Defect Escape:", round(r[4], 2), "%")
+    print("Average Latency:", round(r[5], 3), "ms")
+costs = {
+    "Budget": 50709,
+    "Balanced": 128109,
+    "Premium": 172000
+}
+print("\nEQUIPMENT COST")
+for name, cost in costs.items():
+    print(name, ": Rs.", cost)
+print("\n30-DAY STORAGE")
+for name, w, h, bits in [
+    ("Budget", 640, 480, 8),
+    ("Balanced", 1600, 1200, 8),
+    ("Premium", 3000, 2000, 12)
+]:
+    storage = (
+        w * h * 3 * (bits/8) *
+        FPS * DAYS * 24 * 60 * 60
+    ) / (1024**3)
+    print(name, ":", round(storage, 2), "GB")
+with open(
+    "Task9_Output/results.csv",
+    "w", newline=""
+) as file:
+    writer = csv.writer(file)
+    writer.writerow([
+        "Configuration", "Accuracy",
+        "Precision", "Recall",
+        "Escape Rate", "Latency"
+    ])
+    writer.writerows(results)
+names = [r[0] for r in results]
+accuracies = [r[1] for r in results]
+plt.figure(figsize=(8, 5))
+plt.bar(names, accuracies)
+plt.xlabel("Camera Configuration")
+plt.ylabel("Accuracy (%)")
+plt.title("Task 9 Configuration Accuracy Comparison")
+plt.ylim(0, 110)
+plt.savefig(
+    "Task9_Output/accuracy_comparison.png"
+)
+plt.show()
+stages = [
+    "Scene",
+    "Lighting",
+    "Optics",
+    "Sensor",
+    "Sampling",
+    "Digital Image",
+    "Low-Level Processing",
+    "Mid-Level Processing",
+    "High-Level Processing",
+    "Decision",
+    "Reject Gate"
+]
+plt.figure(figsize=(16, 3))
+plt.axis("off")
+for i, stage in enumerate(stages):
+    plt.text(
+        i, 0.5, stage,
+        ha="center",
+        bbox=dict(boxstyle="round", fc="lightblue")
+    )
+    if i < len(stages)-1:
+        plt.annotate(
+            "", xy=(i+0.75, 0.5),
+            xytext=(i+0.25, 0.5),
+            arrowprops=dict(arrowstyle="->")
+        )
+plt.savefig(
+    "Task9_Output/block_diagram.png"
+)
+plt.show()
+print("\nFINAL RECOMMENDATION")
+print("Balanced Configuration")
+print("Global Shutter CMOS Camera")
+print("Diffuse LED Strobe Lighting")
+print("Calibrated Industrial Lens")
+print("Three-Level Processing Pipeline")
+print("\nTask 9 Completed Successfully!")
